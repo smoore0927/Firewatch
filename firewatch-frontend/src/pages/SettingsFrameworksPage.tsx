@@ -497,8 +497,8 @@ export default function SettingsFrameworksPage() {
       </div>
 
       {success && (
-        <Card className="p-4 border-green-200 bg-green-50 dark:border-green-900/50 dark:bg-green-950/40">
-          <p role="status" className="text-sm font-medium text-green-800 dark:text-green-200">
+        <Card className="p-4 border-success/30 bg-success/10">
+          <p role="status" className="text-sm font-medium text-success">
             ✓ {success}
           </p>
         </Card>
@@ -556,7 +556,7 @@ export default function SettingsFrameworksPage() {
                             href={f.source_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary hover:underline"
+                            className="text-primary underline underline-offset-4 hover:underline"
                             title={f.source_url}
                           >
                             {f.source_url}

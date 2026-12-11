@@ -8,6 +8,9 @@
  *                    it tracks the OS preference live via matchMedia)
  *   setTheme(t)   -- updates the choice, persists to localStorage, and flips
  *                    the `dark` class on <html> immediately
+ *   palette       -- severity palette ('standard' | 'cvd'), as data-palette on <html>
+ *   style         -- overall look ('lookout' | 'classic'), as data-style on <html>;
+ *                    'classic' swaps the CSS tokens back to the pre-Lookout design
  *
  * The provider toggles the `dark` class on document.documentElement so
  * Tailwind's `darkMode: ["class"]` config picks it up.
@@ -18,28 +21,59 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
 
 const STORAGE_KEY = 'firewatch.theme'
+const PALETTE_STORAGE_KEY = 'firewatch.palette'
+const STYLE_STORAGE_KEY = 'firewatch.style'
 
 export type Theme = 'light' | 'dark' | 'system'
+export type SeverityPalette = 'standard' | 'cvd'
+/** Overall look: 'lookout' (default) or 'classic' (the original slate/blue shadcn look). */
+export type ThemeStyle = 'lookout' | 'classic'
 
 interface ThemeContextValue {
   theme: Theme
   resolvedTheme: 'light' | 'dark'
   setTheme: (t: Theme) => void
+  palette: SeverityPalette
+  setPalette: (p: SeverityPalette) => void
+  style: ThemeStyle
+  setStyle: (s: ThemeStyle) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 function readStoredTheme(): Theme {
-  if (typeof window === 'undefined') return 'system'
+  if (typeof window === 'undefined') return 'light'
   const raw = window.localStorage.getItem(STORAGE_KEY)
   if (raw === 'light' || raw === 'dark' || raw === 'system') return raw
-  return 'system'
+  return 'light'
+}
+
+function readStoredPalette(): SeverityPalette {
+  if (typeof window === 'undefined') return 'standard'
+  try {
+    const raw = window.localStorage.getItem(PALETTE_STORAGE_KEY)
+    if (raw === 'cvd') return 'cvd'
+  } catch {
+    // Storage may be unavailable in private mode; ignore.
+  }
+  return 'standard'
+}
+
+function readStoredStyle(): ThemeStyle {
+  if (typeof window === 'undefined') return 'lookout'
+  try {
+    if (window.localStorage.getItem(STYLE_STORAGE_KEY) === 'classic') return 'classic'
+  } catch {
+    // Storage may be unavailable in private mode; ignore.
+  }
+  return 'lookout'
 }
 
 function systemPrefersDark(): boolean {
@@ -53,6 +87,24 @@ function applyThemeClass(resolved: 'light' | 'dark'): void {
     root.classList.add('dark')
   } else {
     root.classList.remove('dark')
+  }
+}
+
+function applyPaletteAttribute(palette: SeverityPalette): void {
+  const root = document.documentElement
+  if (palette === 'cvd') {
+    root.dataset.palette = 'cvd'
+  } else {
+    delete root.dataset.palette
+  }
+}
+
+function applyStyleAttribute(style: ThemeStyle): void {
+  const root = document.documentElement
+  if (style === 'classic') {
+    root.dataset.style = 'classic'
+  } else {
+    delete root.dataset.style
   }
 }
 
@@ -76,8 +128,9 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
     return theme
   }, [theme, systemDark])
 
-  // Apply the class on every resolution change.
-  useEffect(() => {
+  // Apply the class before paint, so charts reading computed styles right
+  // after a switch never see the stale theme.
+  useLayoutEffect(() => {
     applyThemeClass(resolvedTheme)
   }, [resolvedTheme])
 
@@ -90,9 +143,39 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
     }
   }, [])
 
+  const [palette, setPaletteState] = useState<SeverityPalette>(() => readStoredPalette())
+
+  useLayoutEffect(() => {
+    applyPaletteAttribute(palette)
+  }, [palette])
+
+  const setPalette = useCallback((next: SeverityPalette) => {
+    setPaletteState(next)
+    try {
+      window.localStorage.setItem(PALETTE_STORAGE_KEY, next)
+    } catch {
+      // Storage may be unavailable in private mode; ignore.
+    }
+  }, [])
+
+  const [style, setStyleState] = useState<ThemeStyle>(() => readStoredStyle())
+
+  useLayoutEffect(() => {
+    applyStyleAttribute(style)
+  }, [style])
+
+  const setStyle = useCallback((next: ThemeStyle) => {
+    setStyleState(next)
+    try {
+      window.localStorage.setItem(STYLE_STORAGE_KEY, next)
+    } catch {
+      // Storage may be unavailable in private mode; ignore.
+    }
+  }, [])
+
   const value = useMemo(
-    () => ({ theme, resolvedTheme, setTheme }),
-    [theme, resolvedTheme, setTheme],
+    () => ({ theme, resolvedTheme, setTheme, palette, setPalette, style, setStyle }),
+    [theme, resolvedTheme, setTheme, palette, setPalette, style, setStyle],
   )
 
   return (
@@ -106,4 +189,16 @@ export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext)
   if (!ctx) throw new Error('useTheme must be used within <ThemeProvider>')
   return ctx
+}
+
+/**
+ * Reads just the active severity palette, defaulting to 'standard' when
+ * rendered outside a <ThemeProvider> (e.g. a component test that renders a
+ * page in isolation). Severity components use this instead of useTheme() so
+ * they degrade to the default look rather than crashing pages/tests that
+ * don't need to exercise theming.
+ */
+export function usePalette(): SeverityPalette {
+  const ctx = useContext(ThemeContext)
+  return ctx?.palette ?? 'standard'
 }

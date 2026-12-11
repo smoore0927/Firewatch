@@ -261,7 +261,7 @@ export default function SettingsApiKeysPage() {
                             </Button>
                             {showFlash && (
                               <Check
-                                className="h-4 w-4 text-green-600 dark:text-green-400"
+                                className="h-4 w-4 text-success"
                                 aria-label="Key updated"
                               />
                             )}

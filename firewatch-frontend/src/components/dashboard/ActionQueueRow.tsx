@@ -17,7 +17,7 @@ export default function ActionQueueRow({ item }: Props) {
       <Badge variant={item.kind === 'review' ? 'secondary' : 'outline'} className="capitalize shrink-0">
         {item.kind}
       </Badge>
-      <span className="font-mono text-xs text-muted-foreground shrink-0">{item.risk_id}</span>
+      <span className="font-figure text-xs text-muted-foreground shrink-0">{item.risk_id}</span>
       <span className="font-medium text-sm flex-1 min-w-0 truncate">{item.risk_title}</span>
       <span className="text-xs text-muted-foreground shrink-0">Due {item.due_date}</span>
       <span className="text-xs font-medium text-destructive shrink-0">

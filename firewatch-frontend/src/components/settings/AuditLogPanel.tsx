@@ -49,16 +49,6 @@ function lookbackToRange(value: LookbackValue): { start?: string; end?: string }
   }
 }
 
-function actionBadgeClass(action: string): string {
-  const segment = action.split('.')[0]
-  switch (segment) {
-    case 'auth': return 'bg-blue-100   text-blue-800   dark:bg-blue-900/40   dark:text-blue-200'
-    case 'risk': return 'bg-amber-100  text-amber-800  dark:bg-amber-900/40  dark:text-amber-200'
-    case 'user': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200'
-    default:     return 'bg-gray-100   text-gray-700   dark:bg-gray-800      dark:text-gray-300'
-  }
-}
-
 function formatDetails(raw: string | null): string {
   if (raw === null || raw === '') return ''
   try {
@@ -217,7 +207,7 @@ export default function AuditLogPanel() {
                       {log.user_email ?? <span className="text-muted-foreground">—</span>}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge className={actionBadgeClass(log.action)}>
+                      <Badge variant="outline" className="font-mono">
                         {log.action}
                       </Badge>
                     </td>

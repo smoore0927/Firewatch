@@ -1,26 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
-import { AlertTriangle, ChevronRight, Download, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Download, Info, X } from 'lucide-react'
 import { dashboardApi, risksApi, ApiError, errorMessage } from '@/services/api'
 import { currentScore, scoreLabel } from '@/types'
 import type { ActionQueueResponse, DashboardSummary, Risk, ScoreTotalsBySeverityResponse, Severity, SeverityLabel } from '@/types'
-import { Badge, scoreToBadgeVariant } from '@/components/ui/badge'
+import { RISK_STATUS_LABELS } from '@/lib/constants'
+import { SeverityBadge } from '@/components/risks/SeverityBadge'
+import { SeverityMarker } from '@/components/risks/SeverityMarker'
+import { StatusBadge } from '@/components/risks/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
+import { Tooltip as InfoTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/context/AuthContext'
+import { useTheme, type SeverityPalette } from '@/context/ThemeContext'
+import { useChartColors } from '@/lib/useChartColors'
 import ExportReportDialog from '@/components/dashboard/ExportReportDialog'
 import { DateRangePicker, type RangePreset } from '@/components/DateRangePicker'
 import { toLocalISODate } from '@/lib/dates'
-
-const SEVERITY_COLORS: Record<Severity, string> = {
-  low: '#22c55e',
-  medium: '#facc15',
-  high: '#f97316',
-  critical: '#ef4444',
-}
+import { labelCaps } from '@/lib/styles'
 
 const SEVERITY_LABELS: Record<Severity, string> = {
   low: 'Low',
@@ -31,15 +31,74 @@ const SEVERITY_LABELS: Record<Severity, string> = {
 
 const SEVERITY_KEYS: Severity[] = ['low', 'medium', 'high', 'critical']
 
-const CELL_COLORS: Record<SeverityLabel, string> = {
-  Low:      'bg-green-500 text-white',
-  Medium:   'bg-yellow-400 text-gray-900',
-  High:     'bg-orange-400 text-white',
-  Critical: 'bg-red-500 text-white',
+const HEATMAP_HELP =
+  'Open and in-progress risks by likelihood × impact. Click a cell to see the risks. Uses residual score when available.'
+
+const SEVERITY_TO_LABEL: Record<Severity, SeverityLabel> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
 }
 
-function cellColor(score: number): string {
-  return CELL_COLORS[scoreLabel(score)]
+// cvd palette: solid fill once a cell has a count, a faint tint when empty,
+// plus band-boundary lines (see boundaryClass) so the bands read without color.
+const CELL_FILL: Record<SeverityLabel, string> = {
+  Low: 'bg-sev-low text-sev-low-foreground',
+  Medium: 'bg-sev-medium text-sev-medium-foreground',
+  High: 'bg-sev-high text-sev-high-foreground',
+  Critical: 'bg-sev-critical text-sev-critical-foreground',
+}
+
+const CELL_EMPTY: Record<SeverityLabel, string> = {
+  Low: 'bg-sev-low/25',
+  Medium: 'bg-sev-medium/25',
+  High: 'bg-sev-high/25',
+  Critical: 'bg-sev-critical/25',
+}
+
+// standard palette (the default, matches the mockup): strength is severity-
+// based, not count-based, so Critical always stands out regardless of how
+// many risks land in the cell. Empty cells get a faint band tint; occupied
+// cells step up in strength by band, with Critical rendered solid. No
+// boundary lines (those are cvd-only). Every class below is a complete
+// literal (not built by interpolation) so Tailwind's JIT can find it.
+const STANDARD_CELL_EMPTY: Record<SeverityLabel, string> = {
+  Low: 'bg-sev-low/15',
+  Medium: 'bg-sev-medium/15',
+  High: 'bg-sev-high/15',
+  Critical: 'bg-sev-critical/15',
+}
+
+// Text colors here are contrast-checked (>=4.5:1) against their background
+// in both themes -- don't change them without re-checking contrast.
+const STANDARD_CELL_OCCUPIED: Record<SeverityLabel, string> = {
+  Low: 'bg-sev-low/35 text-foreground',
+  Medium: 'bg-sev-medium/50 text-foreground dark:text-white',
+  High: 'bg-sev-high/70 text-foreground dark:text-white',
+  Critical: 'bg-sev-critical text-sev-critical-foreground font-bold',
+}
+
+export function cellClass(score: number, count: number, palette: SeverityPalette): string {
+  const band = scoreLabel(score)
+  if (palette === 'cvd') {
+    return count > 0 ? CELL_FILL[band] : CELL_EMPTY[band]
+  }
+  return count > 0 ? STANDARD_CELL_OCCUPIED[band] : STANDARD_CELL_EMPTY[band]
+}
+
+/** cvd only: a 2px foreground border where a neighbouring cell in the 1-5 x
+ * 1-5 grid falls in a different severity band. */
+export function boundaryClass(likelihood: number, impact: number): string {
+  const band = scoreLabel(likelihood * impact)
+  const classes: string[] = []
+  if (likelihood < 5 && scoreLabel((likelihood + 1) * impact) !== band) {
+    classes.push('border-t-2 border-t-foreground')
+  }
+  if (impact < 5 && scoreLabel(likelihood * (impact + 1)) !== band) {
+    classes.push('border-r-2 border-r-foreground')
+  }
+  return classes.join(' ')
 }
 
 function effectiveLI(risk: Risk): { likelihood: number; impact: number } | null {
@@ -54,6 +113,14 @@ function effectiveLI(risk: Risk): { likelihood: number; impact: number } | null 
 export default function DashboardPage() {
   const { user } = useAuth()
   const scopeLabel = user?.role === 'risk_owner' ? 'Showing your risks' : 'Showing all risks'
+  const { palette } = useTheme()
+  const chartColors = useChartColors()
+  const severityHex: Record<Severity, string> = {
+    low: chartColors.low,
+    medium: chartColors.medium,
+    high: chartColors.high,
+    critical: chartColors.critical,
+  }
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [risks, setRisks] = useState<Risk[]>([])
@@ -190,7 +257,7 @@ export default function DashboardPage() {
 
       {!isLoading && summary && (
         <div className="space-y-4">
-          <Card className={cn(hasOverdue && 'border-l-4 border-l-destructive bg-destructive/15 dark:bg-destructive/25')}>
+          <Card className={cn(hasOverdue && 'border-destructive/40 bg-destructive/10')}>
             <div className="flex items-center gap-3 px-5 py-3">
               {hasOverdue && <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />}
               <span className="text-sm font-medium">Overdue Items</span>
@@ -207,7 +274,7 @@ export default function DashboardPage() {
               {actionQueue !== null && actionQueue.total > 0 && (
                 <Link
                   to="/action-queue"
-                  className="text-sm text-primary hover:underline inline-flex items-center gap-1"
+                  className="text-sm text-primary underline underline-offset-4 hover:underline inline-flex items-center gap-1"
                 >
                   View {actionQueue.total} overdue {actionQueue.total === 1 ? 'item' : 'items'}
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -216,79 +283,73 @@ export default function DashboardPage() {
             </div>
           </Card>
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Total Risks</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-bold">{summary.total}</p>
+          <Card>
+            <div className="grid grid-cols-2 lg:grid-cols-5">
+              <div className="px-5 py-4 border-r border-b lg:border-b-0">
+                <p className={labelCaps}>Total Risks</p>
+                <p className="font-figure text-[28px] font-semibold tabular-nums leading-none mt-1">{summary.total}</p>
                 <CardDescription>All statuses</CardDescription>
-              </CardContent>
-            </Card>
+              </div>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Open</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-bold">{summary.by_status.open ?? 0}</p>
+              <div className="px-5 py-4 border-b lg:border-b-0 lg:border-r">
+                <p className={labelCaps}>Open</p>
+                <p className="font-figure text-[28px] font-semibold tabular-nums leading-none mt-1">{summary.by_status.open ?? 0}</p>
                 <CardDescription>Awaiting action</CardDescription>
-              </CardContent>
-            </Card>
+              </div>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">In Progress</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-bold">{summary.by_status.in_progress ?? 0}</p>
+              <div className="px-5 py-4 border-r border-b lg:border-b-0">
+                <p className={labelCaps}>In Progress</p>
+                <p className="font-figure text-[28px] font-semibold tabular-nums leading-none mt-1">{summary.by_status.in_progress ?? 0}</p>
                 <CardDescription>Being addressed</CardDescription>
-              </CardContent>
-            </Card>
+              </div>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Overdue Responses</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className={cn('text-3xl font-bold', summary.overdue_responses > 0 && 'text-red-600 dark:text-red-400')}>
+              <div className="px-5 py-4 lg:border-r">
+                <p className={labelCaps}>Overdue Responses</p>
+                <p className={cn('font-figure text-[28px] font-semibold tabular-nums leading-none mt-1', summary.overdue_responses > 0 && 'text-destructive')}>
                   {summary.overdue_responses}
                 </p>
                 <CardDescription>Past target date</CardDescription>
-              </CardContent>
-            </Card>
+              </div>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Overdue Reviews</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className={cn('text-3xl font-bold', summary.overdue_reviews > 0 && 'text-red-600 dark:text-red-400')}>
+              <div className="px-5 py-4">
+                <p className={labelCaps}>Overdue Reviews</p>
+                <p className={cn('font-figure text-[28px] font-semibold tabular-nums leading-none mt-1', summary.overdue_reviews > 0 && 'text-destructive')}>
                   {summary.overdue_reviews}
                 </p>
                 <CardDescription>Past review date</CardDescription>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </div>
+          </Card>
 
           <div className="flex flex-col lg:flex-row gap-4">
-            <Card>
+            <Card className="lg:shrink-0 lg:w-fit">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Risk heatmap</CardTitle>
-                <CardDescription>
-                  Open and in-progress risks by likelihood × impact. Click a cell to see the risks. Uses residual score when available.
-                </CardDescription>
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className={labelCaps}>Risk heatmap</CardTitle>
+                  <TooltipProvider delayDuration={150}>
+                    <InfoTooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label="About the risk heatmap"
+                          className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" align="start">
+                        {HEATMAP_HELP}
+                      </TooltipContent>
+                    </InfoTooltip>
+                  </TooltipProvider>
+                </div>
               </CardHeader>
               <CardContent>
                 {risksError && <p className="text-sm text-destructive mb-2">{risksError}</p>}
-                <div ref={matrixRef} className="flex gap-3 items-start bg-background p-2">
+                <div ref={matrixRef} className="flex gap-3 items-start p-2">
                   {/* Y-axis label */}
-                  <div className="flex items-center justify-center self-stretch">
-                    <span
-                      className="text-xs text-muted-foreground"
-                      style={{ writingMode: 'vertical-lr', transform: 'rotate(180deg)' }}
-                    >
+                  <div className="relative w-4 self-stretch">
+                    <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap text-xs leading-none text-muted-foreground">
                       Likelihood
                     </span>
                   </div>
@@ -297,15 +358,17 @@ export default function DashboardPage() {
                     {/* Rows: likelihood 5 → 1 (high at top) */}
                     {[5, 4, 3, 2, 1].map((likelihood) => (
                       <div key={likelihood} className="flex items-center gap-1">
-                        <span className="text-xs text-muted-foreground w-4 text-right">{likelihood}</span>
+                        <span className="font-figure text-xs text-muted-foreground w-4 text-right">{likelihood}</span>
                         {[1, 2, 3, 4, 5].map((impact) => {
                           const count = matrixCounts[likelihood - 1]?.[impact - 1] ?? 0
                           const score = likelihood * impact
                           const isSelected =
                             selectedCell?.likelihood === likelihood && selectedCell?.impact === impact
                           const baseClass = cn(
-                            'w-11 h-11 flex items-center justify-center rounded-lg text-sm font-bold',
-                            cellColor(score),
+                            'w-11 h-11 flex items-center justify-center rounded-sm text-sm font-figure',
+                            palette === 'cvd' ? 'font-bold' : 'font-semibold',
+                            cellClass(score, count, palette),
+                            palette === 'cvd' && boundaryClass(likelihood, impact),
                             isSelected && 'ring-2 ring-primary ring-offset-2',
                           )
                           if (count === 0) {
@@ -345,7 +408,7 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-1 mt-1">
                       <div className="w-4" />
                       {[1, 2, 3, 4, 5].map((i) => (
-                        <div key={i} className="w-11 text-center text-xs text-muted-foreground">{i}</div>
+                        <div key={i} className="w-11 text-center text-xs font-figure text-muted-foreground">{i}</div>
                       ))}
                     </div>
                     <div className="text-center text-xs text-muted-foreground ml-5">Impact</div>
@@ -357,9 +420,9 @@ export default function DashboardPage() {
             <Card ref={chartRef} className="flex-1 min-w-0 flex flex-col">
             <CardHeader className="pb-2">
               <div className="flex items-end justify-between gap-4 flex-wrap">
-                <CardTitle className="text-sm font-medium">Risk Score Totals by Severity</CardTitle>
+                <CardTitle className={labelCaps}>Risk Score Totals by Severity</CardTitle>
                 <div className="flex items-center gap-4 flex-wrap">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     {SEVERITY_KEYS.map((key) => (
                       <div key={key} className="flex items-center gap-1.5">
                         <input
@@ -372,10 +435,7 @@ export default function DashboardPage() {
                           className="h-4 w-4 rounded border-input accent-primary"
                         />
                         <Label htmlFor={`sev-${key}`} className="flex items-center gap-1.5 text-xs cursor-pointer">
-                          <span
-                            className="inline-block h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: SEVERITY_COLORS[key] }}
-                          />
+                          <SeverityMarker severity={SEVERITY_TO_LABEL[key]} />
                           {SEVERITY_LABELS[key]}
                         </Label>
                       </div>
@@ -392,19 +452,25 @@ export default function DashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={totals.points} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: chartColors.mutedForeground }} />
+                    <YAxis tick={{ fontSize: 11, fill: chartColors.mutedForeground }} />
                     <Tooltip
                       formatter={(value: number, name: string) => [value, name]}
+                      contentStyle={{
+                        backgroundColor: chartColors.popover,
+                        borderColor: chartColors.border,
+                        color: chartColors.popoverForeground,
+                      }}
+                      labelStyle={{ color: chartColors.popoverForeground }}
                     />
-                    <Legend />
+                    <Legend formatter={(value) => <span className="text-foreground">{value}</span>} />
                     {SEVERITY_KEYS.filter((k) => visible[k]).map((key) => (
                       <Line
                         key={key}
                         type="monotone"
                         dataKey={key}
                         name={SEVERITY_LABELS[key]}
-                        stroke={SEVERITY_COLORS[key]}
+                        stroke={severityHex[key]}
                         strokeWidth={2}
                         dot={false}
                         activeDot={{ r: 5 }}
@@ -453,7 +519,7 @@ export default function DashboardPage() {
                         const score = currentScore(risk)
                         return (
                           <li key={risk.id} className="flex items-center gap-3 py-2">
-                            <span className="font-mono text-xs text-muted-foreground w-20 shrink-0">
+                            <span className="font-figure text-xs text-muted-foreground w-20 shrink-0">
                               {risk.risk_id}
                             </span>
                             <Link
@@ -462,16 +528,8 @@ export default function DashboardPage() {
                             >
                               {risk.title}
                             </Link>
-                            {score !== null ? (
-                              <Badge variant={scoreToBadgeVariant(score)}>
-                                {score} — {scoreLabel(score)}
-                              </Badge>
-                            ) : (
-                              <span className="text-muted-foreground italic text-xs">Unscored</span>
-                            )}
-                            <Badge variant={risk.status}>
-                              {risk.status.replace('_', ' ')}
-                            </Badge>
+                            <SeverityBadge score={score} />
+                            <StatusBadge status={risk.status} label={RISK_STATUS_LABELS[risk.status]} />
                           </li>
                         )
                       })}

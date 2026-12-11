@@ -315,7 +315,7 @@ export default function SettingsWebhooksPage() {
                             </Button>
                             {showFlash && (
                               <Check
-                                className="h-4 w-4 text-green-600 dark:text-green-400 ml-1"
+                                className="h-4 w-4 text-success ml-1"
                                 aria-label="Webhook updated"
                               />
                             )}
@@ -1044,13 +1044,21 @@ interface DeliveryStatusBadgeProps {
 
 function DeliveryStatusBadge({ status }: Readonly<DeliveryStatusBadgeProps>) {
   if (status === 'success') {
-    return <Badge variant="mitigated">success</Badge>
+    return (
+      <Badge variant="outline" className="gap-1">
+        <Check className="h-3 w-3" /> success
+      </Badge>
+    )
   }
   if (status === 'failed') {
     return <Badge variant="destructive">failed</Badge>
   }
   if (status === 'pending') {
-    return <Badge variant="in_progress">pending</Badge>
+    return (
+      <Badge variant="outline" className="gap-1">
+        <RefreshCw className="h-3 w-3" /> pending
+      </Badge>
+    )
   }
   return <Badge variant="outline">{status}</Badge>
 }

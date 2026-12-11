@@ -193,18 +193,6 @@ export function scoreLabel(score: number): SeverityLabel {
   return 'Critical'
 }
 
-/** Maps a severity label to a Tailwind color class for badges. */
-export function scoreBadgeClass(score: number): string {
-  const label = scoreLabel(score)
-  const map: Record<string, string> = {
-    Low:      'bg-green-100  text-green-800  dark:bg-green-900/40  dark:text-green-200',
-    Medium:   'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200',
-    High:     'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
-    Critical: 'bg-red-100    text-red-800    dark:bg-red-900/40    dark:text-red-200',
-  }
-  return map[label]
-}
-
 /** Formats a likelihood/impact pair consistently as "L × I" using the proper × glyph. Order is always likelihood first, impact second. */
 export function formatLikelihoodImpact(likelihood: number, impact: number): string {
   return `${likelihood} × ${impact}`

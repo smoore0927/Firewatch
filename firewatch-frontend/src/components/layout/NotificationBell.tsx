@@ -150,7 +150,7 @@ export default function NotificationBell() {
           {unreadCount > 0 && (
             <span
               data-testid="notification-badge"
-              className="absolute -top-0.5 -right-0.5 min-w-[1.125rem] h-[1.125rem] px-1 flex items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold leading-none text-white"
+              className="absolute -top-0.5 -right-0.5 min-w-[1.125rem] h-[1.125rem] px-1 flex items-center justify-center rounded-full bg-destructive text-[10px] font-semibold leading-none text-destructive-foreground"
             >
               {badgeLabel}
             </span>
@@ -160,7 +160,7 @@ export default function NotificationBell() {
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-[360px] p-0 bg-white dark:bg-gray-900 text-popover-foreground"
+        className="w-[360px] p-0 bg-popover text-popover-foreground"
       >
         <div className="flex items-center justify-between border-b px-4 py-2.5">
           <span className="text-sm font-semibold">Notifications</span>
@@ -195,7 +195,7 @@ export default function NotificationBell() {
                       onClick={() => handleRowClick(n)}
                       className={cn(
                         'group relative w-full text-left px-4 py-3 hover:bg-accent/60 transition-colors',
-                        isUnread && 'bg-accent/40 border-l-2 border-blue-500',
+                        isUnread && 'bg-accent/40 border-l-2 border-primary',
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">

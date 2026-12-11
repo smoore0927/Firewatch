@@ -156,7 +156,7 @@ export default function SettingsPasswordPage() {
               )}
 
               {success && (
-                <p role="status" className="text-sm text-green-600 dark:text-green-400">
+                <p role="status" className="text-sm text-success">
                   Password updated successfully.
                 </p>
               )}

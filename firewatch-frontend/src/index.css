@@ -6,9 +6,97 @@
   shadcn/ui uses CSS custom properties (variables) for its color system.
   This means you can change the entire theme by updating these values.
   HSL format: hue saturation% lightness% (no commas -- Tailwind's opacity modifier needs this)
+  "Lookout" theme: spruce sidebar, sage-gray page, ember brand accent; distinct
+  page/card/sidebar surfaces, color reserved for risk severity/status. Light is the
+  default theme (see ThemeContext); dark variant also supported.
+  Never use color-mix()/oklch()/lab()/color() here -- html2canvas (PDF export) can't parse them.
 */
 @layer base {
   :root {
+    --background: 108 12% 92%;
+    --foreground: 147 20% 11%;
+    --card: 90 25% 98%;
+    --card-foreground: 147 20% 11%;
+    --popover: 90 25% 98%;
+    --popover-foreground: 147 20% 11%;
+    --primary: 159 33% 17%;
+    --primary-foreground: 135 18% 96%;
+    --secondary: 108 16% 94%;
+    --secondary-foreground: 147 20% 11%;
+    --muted: 108 16% 94%;
+    --muted-foreground: 141 8% 36%;
+    --accent: 108 16% 94%;
+    --accent-foreground: 147 20% 11%;
+    --destructive: 0 57% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 144 45% 25%;
+    --success-foreground: 0 0% 100%;
+    --border: 127 10% 82%;
+    --input: 127 10% 82%;
+    --ring: 159 33% 17%;
+    --radius: 2px;
+    --radius-md: 2px;
+    --radius-sm: 1px;
+    --shadow-sm: 0 0 #0000;
+    --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --font-figure: "Barlow Semi Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+    --sidebar: 159 33% 17%;
+    --sidebar-foreground: 140 22% 92%;
+    --sidebar-muted: 151 14% 66%;
+    --sidebar-border: 158 28% 23%;
+    --sidebar-accent: 161 30% 24%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-active: 161 30% 24%;
+    --sidebar-active-foreground: 0 0% 100%;
+    --brand: 24 77% 55%;
+    --table-head: 105 15% 95%;
+    --chart-1: 148 14% 21%;
+    --chart-2: 141 7% 63%;
+  }
+
+  .dark {
+    --background: 154 20% 7%;
+    --foreground: 138 17% 88%;
+    --card: 153 18% 10%;
+    --card-foreground: 138 17% 88%;
+    --popover: 153 19% 12%;
+    --popover-foreground: 138 17% 88%;
+    --primary: 151 31% 66%;
+    --primary-foreground: 153 29% 6%;
+    --secondary: 150 18% 13%;
+    --secondary-foreground: 138 17% 88%;
+    --muted: 150 18% 13%;
+    --muted-foreground: 145 9% 59%;
+    --accent: 150 18% 13%;
+    --accent-foreground: 138 17% 88%;
+    --destructive: 0 77% 71%;
+    --destructive-foreground: 153 29% 6%;
+    --success: 144 45% 62%;
+    --success-foreground: 153 29% 6%;
+    --border: 150 16% 17%;
+    --input: 150 16% 17%;
+    --ring: 151 31% 66%;
+    --sidebar: 154 28% 5%;
+    --sidebar-foreground: 143 20% 87%;
+    --sidebar-muted: 147 10% 55%;
+    --sidebar-border: 155 19% 13%;
+    --sidebar-accent: 161 35% 14%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-active: 161 35% 14%;
+    --sidebar-active-foreground: 0 0% 100%;
+    --brand: 24 85% 61%;
+    --table-head: 153 19% 12%;
+    --chart-1: 143 14% 81%;
+    --chart-2: 147 9% 40%;
+  }
+
+  /*
+    "Classic" style (Settings > Appearance > Style, data-style="classic" on <html>):
+    the original stock shadcn slate/blue look from before the Lookout re-theme --
+    white sidebar, blue active nav, system font, 0.5rem radius, subtle shadows.
+    Overrides tokens only; Lookout stays the default when the attribute is absent.
+  */
+  [data-style="classic"] {
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
@@ -25,13 +113,32 @@
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
+    --success: 142 72% 29%;
+    --success-foreground: 0 0% 100%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
     --ring: 221.2 83.2% 53.3%;
     --radius: 0.5rem;
+    --radius-md: calc(0.5rem - 2px);
+    --radius-sm: calc(0.5rem - 4px);
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --font-figure: var(--font-sans);
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 222.2 84% 4.9%;
+    --sidebar-muted: 215.4 16.3% 46.9%;
+    --sidebar-border: 214.3 31.8% 91.4%;
+    --sidebar-accent: 210 40% 96.1%;
+    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
+    --sidebar-active: 221.2 83.2% 53.3%;
+    --sidebar-active-foreground: 210 40% 98%;
+    --brand: 221.2 83.2% 53.3%;
+    --table-head: 210 40% 98%;
+    --chart-1: 221.2 83.2% 53.3%;
+    --chart-2: 215 20.2% 65.1%;
   }
 
-  .dark {
+  .dark[data-style="classic"] {
     --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
     --card: 222.2 84% 4.9%;
@@ -48,15 +155,77 @@
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
+    --success: 142 69% 58%;
+    --success-foreground: 222.2 47.4% 11.2%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
     --ring: 224.3 76.3% 48%;
+    --sidebar: 222.2 84% 4.9%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-muted: 215 20.2% 65.1%;
+    --sidebar-border: 217.2 32.6% 17.5%;
+    --sidebar-accent: 217.2 32.6% 17.5%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-active: 217.2 91.2% 59.8%;
+    --sidebar-active-foreground: 222.2 47.4% 11.2%;
+    --brand: 217.2 91.2% 59.8%;
+    --table-head: 220 58% 11%;
+    --chart-1: 217.2 91.2% 59.8%;
+    --chart-2: 215.4 16.3% 46.9%;
+  }
+
+  :root, [data-palette="standard"] {
+    --sev-low: 144 39% 40%;      --sev-low-foreground: 147 20% 11%;
+    --sev-medium: 44 73% 44%;    --sev-medium-foreground: 147 20% 11%;
+    --sev-high: 21 66% 49%;      --sev-high-foreground: 147 20% 11%;
+    --sev-critical: 0 54% 49%;   --sev-critical-foreground: 0 0% 100%;
+  }
+  .dark, .dark [data-palette="standard"] {
+    --sev-low: 144 37% 52%;      --sev-low-foreground: 153 29% 6%;
+    --sev-medium: 44 65% 57%;    --sev-medium-foreground: 153 29% 6%;
+    --sev-high: 21 77% 61%;      --sev-high-foreground: 153 29% 6%;
+    --sev-critical: 360 69% 61%; --sev-critical-foreground: 153 29% 6%;
+  }
+  /* Classic style's standard severity colors (Tailwind green/yellow/orange/red).
+     Declared before the cvd rules so the color-blind palette still wins. */
+  [data-style="classic"], [data-style="classic"] [data-palette="standard"] {
+    --sev-low: 142 76% 36%;      --sev-low-foreground: 222.2 84% 4.9%;
+    --sev-medium: 45 93% 47%;    --sev-medium-foreground: 222.2 84% 4.9%;
+    --sev-high: 25 95% 53%;      --sev-high-foreground: 222.2 84% 4.9%;
+    --sev-critical: 0 72% 51%;   --sev-critical-foreground: 0 0% 100%;
+  }
+  .dark[data-style="classic"], .dark[data-style="classic"] [data-palette="standard"] {
+    --sev-low: 142 69% 58%;      --sev-low-foreground: 222.2 84% 4.9%;
+    --sev-medium: 48 96% 53%;    --sev-medium-foreground: 222.2 84% 4.9%;
+    --sev-high: 27 96% 61%;      --sev-high-foreground: 222.2 84% 4.9%;
+    --sev-critical: 0 91% 71%;   --sev-critical-foreground: 222.2 84% 4.9%;
+  }
+  [data-palette="cvd"] {
+    --sev-low: 215 67% 55%;      --sev-low-foreground: 210 11% 7%;
+    --sev-medium: 46 76% 54%;    --sev-medium-foreground: 210 11% 7%;
+    --sev-high: 25 77% 48%;      --sev-high-foreground: 210 11% 7%;
+    --sev-critical: 353 66% 46%; --sev-critical-foreground: 0 0% 100%;
+  }
+  .dark[data-palette="cvd"], .dark [data-palette="cvd"] {
+    --sev-low: 215 81% 70%;      --sev-low-foreground: 210 11% 7%;
+    --sev-medium: 47 90% 69%;    --sev-medium-foreground: 210 11% 7%;
+    --sev-high: 27 79% 54%;      --sev-high-foreground: 210 11% 7%;
+    --sev-critical: 356 78% 59%; --sev-critical-foreground: 210 11% 7%;
   }
 }
 
 @layer base {
   * {
     @apply border-border;
+  }
+  html {
+    accent-color: hsl(var(--primary));
+  }
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground;
