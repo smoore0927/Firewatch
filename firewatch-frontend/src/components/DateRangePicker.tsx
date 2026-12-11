@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { format, parseISO, subMonths } from 'date-fns'
 import { Calendar as CalendarIcon } from 'lucide-react'
 import type { DateRange } from 'react-day-picker'
@@ -24,6 +24,16 @@ const PRESET_LABELS: Record<Exclude<RangePreset, 'custom'>, string> = {
 }
 
 const PRESET_ORDER: RangePreset[] = ['30d', '60d', '90d', '180d', '1y', 'custom']
+
+// rdp's own stylesheet defaults (pale #f0f0ff range middle) beat our Tailwind classes, leaving white-on-pale dates.
+const CALENDAR_THEME = {
+  '--rdp-accent-color': 'hsl(var(--primary))',
+  '--rdp-today-color': 'hsl(var(--primary))',
+  '--rdp-range_middle-background-color': 'hsl(var(--primary))',
+  '--rdp-range_middle-color': 'hsl(var(--primary-foreground))',
+  '--rdp-range_start-color': 'hsl(var(--primary-foreground))',
+  '--rdp-range_end-color': 'hsl(var(--primary-foreground))',
+} as CSSProperties
 
 function formatCustomRange(start: Date, end: Date): string {
   const sameYear = start.getFullYear() === end.getFullYear()
@@ -125,6 +135,7 @@ export function DateRangePicker({ start, end, preset, onChange }: Props) {
               selected={pendingRange}
               onSelect={handleCalendarSelect}
               defaultMonth={subMonths(new Date(), 1)}
+              style={CALENDAR_THEME}
             />
           )}
         </div>
