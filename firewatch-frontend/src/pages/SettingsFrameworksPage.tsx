@@ -556,7 +556,7 @@ export default function SettingsFrameworksPage() {
                             href={f.source_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary hover:underline"
+                            className="text-primary underline underline-offset-4 hover:underline"
                             title={f.source_url}
                           >
                             {f.source_url}

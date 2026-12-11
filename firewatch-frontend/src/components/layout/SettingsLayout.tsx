@@ -16,6 +16,7 @@ import { KeyRound, Key, Library, Palette, ScrollText, UserCog, Webhook, ChevronL
 import { Button } from '@/components/ui/button'
 import { useResizableSidebar } from '@/lib/useResizableSidebar'
 import { cn } from '@/lib/utils'
+import { labelCaps } from '@/lib/styles'
 
 const COLLAPSE_THRESHOLD = 120
 
@@ -36,8 +37,8 @@ export default function SettingsLayout() {
       'flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors',
       isNarrow ? 'justify-center' : 'gap-3',
       isActive
-        ? 'bg-primary text-primary-foreground'
-        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+        ? 'bg-accent text-foreground font-medium'
+        : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
     )
 
   return (
@@ -71,7 +72,7 @@ export default function SettingsLayout() {
         <nav className="space-y-4">
           <div className="space-y-1">
             {!isNarrow && (
-              <p className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className={cn(labelCaps, 'px-3')}>
                 My account
               </p>
             )}
@@ -97,7 +98,7 @@ export default function SettingsLayout() {
           {(user?.role === 'admin' || user?.role === 'security_analyst') && (
             <div className="space-y-1">
               {!isNarrow && (
-                <p className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className={cn(labelCaps, 'px-3')}>
                   Admin
                 </p>
               )}

@@ -14,6 +14,14 @@ export default defineConfig({
   },
   build: {
     target: 'baseline-widely-available',
+    // Fonts must never be inlined as data: URIs -- the CSP is font-src 'self',
+    // and the PDF export (html2canvas) can't parse the color functions that
+    // would otherwise sneak in via inlined assets. Vite 8's assetsInlineLimit
+    // requires the callback form; returning false forces separate files.
+    assetsInlineLimit: (filePath) => {
+      if (/\.(woff2?|ttf|otf|eot)$/.test(filePath)) return false
+      return undefined
+    },
     rollupOptions: {
       output: {
         // Split the heaviest vendor libs into their own chunks so no single

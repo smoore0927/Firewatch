@@ -25,7 +25,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { ShieldAlert, LogIn } from 'lucide-react'
+import { LogIn } from 'lucide-react'
+import { BrandMark } from '@/components/layout/BrandMark'
 
 const SSO_ERROR_MESSAGES: Record<string, string> = {
   not_configured: 'SSO is not configured. Contact your administrator.',
@@ -93,7 +94,7 @@ export default function LoginPage() {
 
         {/* Brand mark */}
         <div className="flex items-center justify-center gap-2">
-          <ShieldAlert className="h-8 w-8 text-primary" />
+          <BrandMark className="h-8 w-8 text-brand" />
           <span className="text-2xl font-bold tracking-tight">Firewatch</span>
         </div>
 

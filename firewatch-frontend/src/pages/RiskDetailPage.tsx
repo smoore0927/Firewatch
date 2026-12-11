@@ -19,10 +19,13 @@ import { calendarDay, formatCalendarDate, todayLocalISODate } from '@/lib/dates'
 import { FIELD_LABELS, buildTimeline, buildEditHistory } from '@/lib/risk-timeline'
 import type { TimelineEntry, EditCommit } from '@/lib/risk-timeline'
 import { registerPath } from '@/lib/register-view'
+import { cn } from '@/lib/utils'
+import { labelCaps } from '@/lib/styles'
 import { currentScore, scoreLabel, formatLikelihoodImpact } from '@/types'
 import type { Risk, RiskAssessment, RiskHistory, RiskResponse, RiskStatus, ResponseCreate, ResponseStatus, ResponseType, ResponseUpdate, User, Control, ControlFamily, ControlFramework, RiskControlMapping, RiskControlCreate } from '@/types'
-import { Badge, scoreToBadgeVariant } from '@/components/ui/badge'
-import type { BadgeVariant } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
+import { SeverityBadge } from '@/components/risks/SeverityBadge'
+import { StatusBadge, StatusIcon } from '@/components/risks/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -41,24 +44,14 @@ import {
 // in-file references (and the status select/badges) read unchanged.
 const STATUS_LABELS = RISK_STATUS_LABELS
 
-function statusVariant(val: string | null | undefined): BadgeVariant {
-  if (val && Object.prototype.hasOwnProperty.call(STATUS_LABELS, val)) return val as BadgeVariant
-  return 'default'
+function isRiskStatus(val: string | null | undefined): val is RiskStatus {
+  return !!val && Object.prototype.hasOwnProperty.call(STATUS_LABELS, val)
 }
 
-function statusLabel(val: string | null | undefined): string {
-  if (val && Object.prototype.hasOwnProperty.call(STATUS_LABELS, val)) return STATUS_LABELS[val as RiskStatus]
-  return val ?? ''
-}
-
-// Mirrors the badge variant classes so the inline status select inherits the
-// same colour as the badge it replaces.
-const STATUS_COLORS: Record<RiskStatus, string> = {
-  open:        'bg-blue-100   text-blue-800   dark:bg-blue-900/40   dark:text-blue-200',
-  in_progress: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200',
-  mitigated:   'bg-green-100  text-green-800  dark:bg-green-900/40  dark:text-green-200',
-  accepted:    'bg-gray-100   text-gray-700   dark:bg-gray-800      dark:text-gray-300',
-  closed:      'bg-gray-200   text-gray-500   dark:bg-gray-700      dark:text-gray-400',
+/** A status chip for a value that may not be a known RiskStatus (e.g. "None"). */
+function StatusChip({ val }: Readonly<{ val: string | null | undefined }>) {
+  if (isRiskStatus(val)) return <StatusBadge status={val} label={STATUS_LABELS[val]} />
+  return <Badge variant="outline">{val || 'None'}</Badge>
 }
 
 const LIKELIHOOD_LABELS: Record<number, string> = {
@@ -79,7 +72,7 @@ function Detail({ label, value, className }: Readonly<{
 }>) {
   return (
     <div className={className}>
-      <dt className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</dt>
+      <dt className={labelCaps}>{label}</dt>
       <dd className="mt-1 text-sm">
         {value ?? <span className="italic text-muted-foreground">Not set</span>}
       </dd>
@@ -114,7 +107,7 @@ function FieldChange({ change, onViewFull }: Readonly<{
       {isTruncated && (
         <button
           onClick={(e) => { e.stopPropagation(); onViewFull(change) }}
-          className="text-xs text-primary hover:underline mt-1"
+          className="text-xs text-primary underline underline-offset-4 hover:underline mt-1"
         >
           View full content →
         </button>
@@ -136,13 +129,9 @@ function CommitDetail({ commit, onViewFull }: Readonly<{
           </p>
           {change.field_changed === 'status' ? (
             <div className="flex items-center gap-2">
-              <Badge variant={statusVariant(change.old_value)}>
-                {statusLabel(change.old_value) || 'None'}
-              </Badge>
+              <StatusChip val={change.old_value} />
               <span className="text-muted-foreground">to</span>
-              <Badge variant={statusVariant(change.new_value)}>
-                {statusLabel(change.new_value) || 'None'}
-              </Badge>
+              <StatusChip val={change.new_value} />
             </div>
           ) : (
             <FieldChange change={change} onViewFull={onViewFull} />
@@ -174,9 +163,7 @@ function BatchEntry({ entry, expandedCommits, editHistory, toggleCommit, onViewF
 
         {entry.batch.assessment && (
           <div className="flex items-center gap-3 flex-wrap">
-            <Badge variant={scoreToBadgeVariant(entry.batch.assessment.risk_score)}>
-              {entry.batch.assessment.risk_score} — {scoreLabel(entry.batch.assessment.risk_score)}
-            </Badge>
+            <SeverityBadge score={entry.batch.assessment.risk_score} />
             <span className="text-muted-foreground text-xs">
               {formatLikelihoodImpact(entry.batch.assessment.likelihood, entry.batch.assessment.impact)} (likelihood × impact)
             </span>
@@ -187,9 +174,7 @@ function BatchEntry({ entry, expandedCommits, editHistory, toggleCommit, onViewF
               </span>
             )}
             {!entry.batch.statusChange && (
-              <Badge variant={entry.batch.statusAtTime}>
-                {STATUS_LABELS[entry.batch.statusAtTime]}
-              </Badge>
+              <StatusBadge status={entry.batch.statusAtTime} label={STATUS_LABELS[entry.batch.statusAtTime]} />
             )}
             {entry.batch.assessment.notes && (
               <p className="w-full text-muted-foreground text-xs italic">
@@ -204,16 +189,12 @@ function BatchEntry({ entry, expandedCommits, editHistory, toggleCommit, onViewF
             <span className="font-medium text-sm">Status changed</span>
             {entry.batch.statusChange.old_value && (
               <>
-                <Badge variant={statusVariant(entry.batch.statusChange.old_value)}>
-                  {statusLabel(entry.batch.statusChange.old_value) || entry.batch.statusChange.old_value}
-                </Badge>
+                <StatusChip val={entry.batch.statusChange.old_value} />
                 <span className="text-muted-foreground text-xs">to</span>
               </>
             )}
             {entry.batch.statusChange.new_value && (
-              <Badge variant={statusVariant(entry.batch.statusChange.new_value)}>
-                {statusLabel(entry.batch.statusChange.new_value) || entry.batch.statusChange.new_value}
-              </Badge>
+              <StatusChip val={entry.batch.statusChange.new_value} />
             )}
           </div>
         )}
@@ -300,13 +281,13 @@ function FullContentModal({ change, onClose }: Readonly<{
 
       <div className="space-y-3 text-sm">
         <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Before</p>
+          <p className={cn(labelCaps, 'mb-1')}>Before</p>
           <p className="bg-muted/50 rounded p-3 whitespace-pre-wrap break-words text-foreground">
             {change.old_value || <em className="text-muted-foreground">Empty</em>}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">After</p>
+          <p className={cn(labelCaps, 'mb-1')}>After</p>
           <p className="bg-muted/50 rounded p-3 whitespace-pre-wrap break-words text-foreground">
             {change.new_value || <em className="text-muted-foreground">Empty</em>}
           </p>
@@ -405,23 +386,6 @@ const RESPONSE_STATUS_LABELS: Record<ResponseStatus, string> = {
   deferred:    'Deferred',
 }
 
-const RESPONSE_STATUS_COLORS: Record<ResponseStatus, string> = {
-  planned:     'bg-blue-100   text-blue-800   dark:bg-blue-900/40   dark:text-blue-200',
-  in_progress: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200',
-  completed:   'bg-green-100  text-green-800  dark:bg-green-900/40  dark:text-green-200',
-  deferred:    'bg-gray-100   text-gray-700   dark:bg-gray-800      dark:text-gray-300',
-}
-
-function responseStatusVariant(val: ResponseStatus): BadgeVariant {
-  // Reuse risk-status badge variants where the colour intent matches.
-  const map: Record<ResponseStatus, BadgeVariant> = {
-    planned:     'open',
-    in_progress: 'in_progress',
-    completed:   'mitigated',
-    deferred:    'accepted',
-  }
-  return map[val]
-}
 
 function isOverdue(targetDate: string | null, status: ResponseStatus): boolean {
   if (!targetDate || status === 'completed') return false
@@ -646,7 +610,8 @@ function ResponseRow({
             {RESPONSE_TYPE_LABELS[response.response_type]}
           </Badge>
           {canEdit ? (
-            <div className={`relative inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium gap-1 ${RESPONSE_STATUS_COLORS[response.status]} ${isSavingStatus ? 'opacity-50' : ''}`}>
+            <div className={`relative inline-flex items-center gap-1 rounded-sm border border-input bg-transparent px-2.5 py-0.5 text-xs font-medium ${isSavingStatus ? 'opacity-50' : ''}`}>
+              <StatusIcon status={response.status} className="h-3 w-3 shrink-0" />
               <span>{RESPONSE_STATUS_LABELS[response.status]}</span>
               <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
               <select
@@ -662,9 +627,7 @@ function ResponseRow({
               </select>
             </div>
           ) : (
-            <Badge variant={responseStatusVariant(response.status)}>
-              {RESPONSE_STATUS_LABELS[response.status]}
-            </Badge>
+            <StatusBadge status={response.status} label={RESPONSE_STATUS_LABELS[response.status]} />
           )}
           {overdue && (
             <Badge variant="destructive">Overdue</Badge>
@@ -814,7 +777,7 @@ function ResponsePlans({
   return (
     <div className="rounded-lg border overflow-hidden">
       <div className="px-5 py-4 border-b flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className={labelCaps}>
           Response Plans
         </h2>
         {canEdit && !isCreating && (
@@ -1186,7 +1149,7 @@ function MappedControlRow({
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1 min-w-0">
           <p className="font-medium">
-            <span className="font-mono">{mapping.control.control_id}</span> — {mapping.control.title}
+            <span className="font-figure">{mapping.control.control_id}</span> — {mapping.control.title}
           </p>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline">{mapping.control.framework_name}</Badge>
@@ -1245,7 +1208,7 @@ function MappedControls({
   return (
     <div className="rounded-lg border overflow-hidden">
       <div className="px-5 py-4 border-b flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className={labelCaps}>
           Mapped Controls
         </h2>
         {canEdit && !isCreating && (
@@ -1320,18 +1283,19 @@ function RiskHeader({
       </button>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-mono text-muted-foreground mb-1">{risk.risk_id}</p>
+          <p className="text-xs font-figure text-muted-foreground mb-1">{risk.risk_id}</p>
           <h1 className="text-2xl font-bold tracking-tight">{risk.title}</h1>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {canEdit ? (
             // Two-layer approach:
-            //   1. Visual layer  — the label + chevron, sized by the text so the
-            //      badge width always matches the selected status length.
+            //   1. Visual layer  — the icon, label and chevron, sized by the text
+            //      so the control width always matches the selected status length.
             //   2. Interaction layer — an invisible <select> with absolute inset-0
-            //      so clicking anywhere on the badge opens the dropdown, not just
-            //      the text portion.
-            <div className={`relative inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium gap-1 ${STATUS_COLORS[risk.status]} ${isSavingStatus ? 'opacity-50' : ''}`}>
+            //      so clicking anywhere on the control opens the dropdown, not
+            //      just the text portion.
+            <div className={`relative inline-flex items-center gap-1 rounded-sm border border-input bg-transparent px-2.5 py-0.5 text-xs font-medium ${isSavingStatus ? 'opacity-50' : ''}`}>
+              <StatusIcon status={risk.status} className="h-3 w-3 shrink-0" />
               <span>{STATUS_LABELS[risk.status]}</span>
               <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
               <select
@@ -1347,7 +1311,7 @@ function RiskHeader({
               </select>
             </div>
           ) : (
-            <Badge variant={risk.status}>{STATUS_LABELS[risk.status]}</Badge>
+            <StatusBadge status={risk.status} label={STATUS_LABELS[risk.status]} />
           )}
           {canEdit && (
             <Button size="sm" variant="outline" className="gap-2"
@@ -1408,7 +1372,7 @@ function ScoreCard({
 }>) {
   return (
     <div className="rounded-lg border p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
+      <h2 className={cn(labelCaps, 'mb-4')}>
         Current Score
       </h2>
       {score === null ? (
@@ -1418,13 +1382,11 @@ function ScoreCard({
       ) : (
         <div className="flex items-center gap-6">
           <div className="text-center">
-            <p className="text-4xl font-bold">{score}</p>
+            <p className="font-figure text-4xl font-bold">{score}</p>
             <p className="text-xs text-muted-foreground mt-1">out of 25</p>
           </div>
           <div className="space-y-1">
-            <Badge variant={scoreToBadgeVariant(score)} className="text-sm px-3 py-1">
-              {scoreLabel(score)}
-            </Badge>
+            <SeverityBadge label={scoreLabel(score)} className="text-sm px-3 py-1" />
             {latestAssessment && (
               <p className="text-xs text-muted-foreground">
                 Inherent (likelihood × impact): <span className="font-medium">{formatLikelihoodImpact(latestAssessment.likelihood, latestAssessment.impact)} = {latestAssessment.risk_score}</span>
@@ -1530,7 +1492,7 @@ function ScoreCard({
             latestAssessment !== null && (
               <button
                 onClick={onStartAssessing}
-                className="text-xs text-primary hover:underline"
+                className="text-xs text-primary underline underline-offset-4 hover:underline"
               >
                 + Log review
               </button>
@@ -1567,7 +1529,7 @@ function ActivityTimeline({
   return (
     <div className="rounded-lg border overflow-hidden">
       <div className="px-5 py-4 border-b">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className={labelCaps}>
           Activity
         </h2>
         <p className="text-xs text-muted-foreground mt-0.5">
@@ -1833,7 +1795,7 @@ export default function RiskDetailPage() {
 
       {/* ---- Details ---- */}
       <div className="rounded-lg border p-5 space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className={labelCaps}>
           Details
         </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
@@ -1842,7 +1804,7 @@ export default function RiskDetailPage() {
           {/* Owner — inline select for editors; read-only text for everyone else */}
           {canEdit && users.length > 0 ? (
             <div className={isSavingOwner ? 'opacity-50' : ''}>
-              <dt className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Owner</dt>
+              <dt className={labelCaps}>Owner</dt>
               <dd className="mt-1">
                 {/* Invisible-border select: appearance-none removes the browser chrome,
                     the dashed underline signals editability without looking like a form field */}

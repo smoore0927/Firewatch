@@ -4,6 +4,7 @@ import { analyticsApi, ApiError } from '@/services/api'
 import type {
   ResidualReductionResponse,
   Severity,
+  SeverityLabel,
   VelocityMTTMResponse,
   VelocityThroughputResponse,
 } from '@/types'
@@ -12,12 +13,15 @@ import { Label } from '@/components/ui/label'
 import { DateRangePicker, type RangePreset } from '@/components/DateRangePicker'
 import { CATEGORIES } from '@/lib/constants'
 import { toLocalISODate } from '@/lib/dates'
+import { useChartColors } from '@/lib/useChartColors'
+import { SeverityMarker } from '@/components/risks/SeverityMarker'
+import { labelCaps } from '@/lib/styles'
 
-const SEVERITY_COLORS: Record<Severity, string> = {
-  low: '#22c55e',
-  medium: '#facc15',
-  high: '#f97316',
-  critical: '#ef4444',
+const SEVERITY_TO_LABEL: Record<Severity, SeverityLabel> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
 }
 
 const SEVERITY_LABELS: Record<Severity, string> = {
@@ -35,6 +39,7 @@ function fmt(value: number | null, unit = ''): string {
 }
 
 export default function AnalyticsPage() {
+  const chartColors = useChartColors()
   const today = new Date()
   const ninetyDaysAgo = new Date(today)
   ninetyDaysAgo.setDate(today.getDate() - 90)
@@ -152,7 +157,7 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Mean time to mitigation</CardTitle>
+                <CardTitle className={labelCaps}>Mean time to mitigation</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">
@@ -166,7 +171,7 @@ export default function AnalyticsPage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Residual reduction</CardTitle>
+                <CardTitle className={labelCaps}>Residual reduction</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">
@@ -182,7 +187,7 @@ export default function AnalyticsPage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Throughput in window</CardTitle>
+                <CardTitle className={labelCaps}>Throughput in window</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-3xl font-bold">{closedSum}</p>
@@ -193,19 +198,26 @@ export default function AnalyticsPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Opened vs Closed by Month</CardTitle>
+              <CardTitle className={labelCaps}>Opened vs Closed by Month</CardTitle>
             </CardHeader>
             <CardContent>
               {throughput && throughput.points.length > 0 ? (
                 <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={throughput.points} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                    <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="opened" name="Opened" fill="#3b82f6" />
-                    <Bar dataKey="closed" name="Closed" fill="#10b981" />
+                    <XAxis dataKey="period" tick={{ fontSize: 11, fill: chartColors.mutedForeground }} />
+                    <YAxis tick={{ fontSize: 11, fill: chartColors.mutedForeground }} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: chartColors.popover,
+                        borderColor: chartColors.border,
+                        color: chartColors.popoverForeground,
+                      }}
+                      labelStyle={{ color: chartColors.popoverForeground }}
+                    />
+                    <Legend formatter={(value) => <span className="text-foreground">{value}</span>} />
+                    <Bar dataKey="opened" name="Opened" fill={chartColors.chart1} />
+                    <Bar dataKey="closed" name="Closed" fill={chartColors.chart2} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -219,7 +231,7 @@ export default function AnalyticsPage() {
           {severity === '' && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">By Inherent Severity</CardTitle>
+                <CardTitle className={labelCaps}>By Inherent Severity</CardTitle>
                 <CardDescription>
                   Grouped by each risk&apos;s score before mitigation, so a risk brought down
                   from Critical still counts as Critical here.
@@ -235,10 +247,7 @@ export default function AnalyticsPage() {
                       {SEVERITY_KEYS.map((key) => (
                         <div key={key} className="flex items-center justify-between text-sm">
                           <span className="flex items-center gap-2">
-                            <span
-                              className="inline-block h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: SEVERITY_COLORS[key] }}
-                            />
+                            <SeverityMarker severity={SEVERITY_TO_LABEL[key]} />
                             {SEVERITY_LABELS[key]}
                           </span>
                           <span className="font-medium">
@@ -258,10 +267,7 @@ export default function AnalyticsPage() {
                       {SEVERITY_KEYS.map((key) => (
                         <div key={key} className="flex items-center justify-between text-sm">
                           <span className="flex items-center gap-2">
-                            <span
-                              className="inline-block h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: SEVERITY_COLORS[key] }}
-                            />
+                            <SeverityMarker severity={SEVERITY_TO_LABEL[key]} />
                             {SEVERITY_LABELS[key]}
                           </span>
                           <span className="font-medium">

@@ -123,7 +123,7 @@ describe('RisksPage register', () => {
 
     const dueToday = await screen.findByText(new Date(2026, 8, 22).toLocaleDateString())
     const dueTomorrow = screen.getByText(new Date(2026, 8, 23).toLocaleDateString())
-    expect(dueToday.className).toContain('bg-red-100')
-    expect(dueTomorrow.className).not.toContain('bg-red-100')
+    expect(dueToday.className).toContain('text-destructive')
+    expect(dueTomorrow.className).not.toContain('text-destructive')
   })
 })

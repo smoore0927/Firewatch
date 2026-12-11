@@ -26,7 +26,13 @@ function formatDateTime(iso: string): string {
 async function captureElement(
   el: HTMLElement,
 ): Promise<{ dataUrl: string; widthMm: number; heightMm: number }> {
-  const canvas = await html2canvas(el, { backgroundColor: '#ffffff', scale: 2 })
+  const canvas = await html2canvas(el, {
+    backgroundColor: '#ffffff',
+    scale: 2,
+    // The live DOM is usually dark now that dark is the default theme; force
+    // the clone back to light so the PDF page (white) renders correctly.
+    onclone: (clonedDoc) => clonedDoc.documentElement.classList.remove('dark'),
+  })
   const dataUrl = canvas.toDataURL('image/png')
   const aspect = canvas.height / canvas.width
   const widthMm = CONTENT_WIDTH_MM

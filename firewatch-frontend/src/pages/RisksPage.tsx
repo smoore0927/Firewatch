@@ -18,9 +18,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { risksApi, ApiError, errorMessage } from '@/services/api'
 import { CATEGORIES, RISK_STATUS_LABELS } from '@/lib/constants'
-import { currentScore, scoreLabel } from '@/types'
+import { currentScore } from '@/types'
 import type { BulkRiskResult, Risk, RiskSeverityParam, RiskSortKey, RiskStatus } from '@/types'
 import { calendarDay, formatCalendarDate, todayLocalISODate } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+import { labelCaps } from '@/lib/styles'
 import {
   PAGE_SIZES,
   SEVERITY_OPTIONS,
@@ -29,7 +31,8 @@ import {
   rememberRegisterSearch,
   type RegisterView,
 } from '@/lib/register-view'
-import { Badge, scoreToBadgeVariant } from '@/components/ui/badge'
+import { SeverityBadge } from '@/components/risks/SeverityBadge'
+import { StatusBadge } from '@/components/risks/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import ImportRisksDialog from '@/components/risks/ImportRisksDialog'
@@ -540,7 +543,7 @@ export default function RisksPage() {
             aria-busy={isFetching}
           >
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
+              <thead className="bg-table-head text-muted-foreground">
                 <tr>
                   {canEdit && (
                     <th className="px-4 py-3 text-left font-medium w-10">
@@ -586,31 +589,23 @@ export default function RisksPage() {
                           />
                         </td>
                       )}
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      <td className="px-4 py-3 whitespace-nowrap font-figure text-xs text-muted-foreground">
                         {risk.risk_id}
                       </td>
                       <td className="px-4 py-3 font-medium">{risk.title}</td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                         {risk.category ?? <span className="italic">Uncategorised</span>}
                       </td>
-                      <td className="px-4 py-3">
-                        {score === null ? (
-                          <span className="text-muted-foreground italic text-xs">Unscored</span>
-                        ) : (
-                          <Badge variant={scoreToBadgeVariant(score)}>
-                            {score} — {scoreLabel(score)}
-                          </Badge>
-                        )}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <SeverityBadge score={score} />
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge variant={risk.status}>
-                          {RISK_STATUS_LABELS[risk.status]}
-                        </Badge>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <StatusBadge status={risk.status} label={RISK_STATUS_LABELS[risk.status]} />
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground text-xs">
+                      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
                         {ownerLabel(risk)}
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-4 py-3 whitespace-nowrap text-xs">
                         <ReviewDateCell nextReviewDate={risk.next_review_date} status={risk.status} />
                       </td>
                     </tr>
@@ -714,9 +709,11 @@ function ReviewDateCell({
     status !== 'mitigated'
   const formatted = formatCalendarDate(nextReviewDate)
   return isOverdue ? (
-    <Badge variant="destructive">{formatted}</Badge>
+    <span className="font-figure font-semibold text-destructive tabular-nums">
+      {formatted}
+    </span>
   ) : (
-    <span className="text-muted-foreground">{formatted}</span>
+    <span className="text-muted-foreground font-figure tabular-nums">{formatted}</span>
   )
 }
 
@@ -743,10 +740,10 @@ function SortableHeader({
 }>) {
   const isActive = current === sortKey
   return (
-    <th className="px-4 py-3 text-left font-medium">
+    <th className="px-4 py-3 text-left whitespace-nowrap">
       <button
         onClick={() => onSort(sortKey)}
-        className="flex items-center gap-1 hover:text-foreground transition-colors"
+        className={cn(labelCaps, 'flex items-center gap-1 hover:text-foreground transition-colors')}
       >
         {label}
         <SortIcon isActive={isActive} dir={dir} />
