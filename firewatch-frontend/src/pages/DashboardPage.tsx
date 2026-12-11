@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
-import { AlertTriangle, ChevronRight, Download, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Download, Info, X } from 'lucide-react'
 import { dashboardApi, risksApi, ApiError, errorMessage } from '@/services/api'
 import { currentScore, scoreLabel } from '@/types'
 import type { ActionQueueResponse, DashboardSummary, Risk, ScoreTotalsBySeverityResponse, Severity, SeverityLabel } from '@/types'
@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/risks/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
+import { Tooltip as InfoTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme, type SeverityPalette } from '@/context/ThemeContext'
@@ -29,6 +30,9 @@ const SEVERITY_LABELS: Record<Severity, string> = {
 }
 
 const SEVERITY_KEYS: Severity[] = ['low', 'medium', 'high', 'critical']
+
+const HEATMAP_HELP =
+  'Open and in-progress risks by likelihood × impact. Click a cell to see the risks. Uses residual score when available.'
 
 const SEVERITY_TO_LABEL: Record<Severity, SeverityLabel> = {
   low: 'Low',
@@ -318,22 +322,34 @@ export default function DashboardPage() {
           </Card>
 
           <div className="flex flex-col lg:flex-row gap-4">
-            <Card>
+            <Card className="lg:shrink-0 lg:w-fit">
               <CardHeader className="pb-2">
-                <CardTitle className={labelCaps}>Risk heatmap</CardTitle>
-                <CardDescription>
-                  Open and in-progress risks by likelihood × impact. Click a cell to see the risks. Uses residual score when available.
-                </CardDescription>
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className={labelCaps}>Risk heatmap</CardTitle>
+                  <TooltipProvider delayDuration={150}>
+                    <InfoTooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label="About the risk heatmap"
+                          className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" align="start">
+                        {HEATMAP_HELP}
+                      </TooltipContent>
+                    </InfoTooltip>
+                  </TooltipProvider>
+                </div>
               </CardHeader>
               <CardContent>
                 {risksError && <p className="text-sm text-destructive mb-2">{risksError}</p>}
                 <div ref={matrixRef} className="flex gap-3 items-start p-2">
                   {/* Y-axis label */}
-                  <div className="flex items-center justify-center self-stretch">
-                    <span
-                      className="text-xs text-muted-foreground"
-                      style={{ writingMode: 'vertical-lr', transform: 'rotate(180deg)' }}
-                    >
+                  <div className="relative w-4 self-stretch">
+                    <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap text-xs leading-none text-muted-foreground">
                       Likelihood
                     </span>
                   </div>

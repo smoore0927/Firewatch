@@ -12,6 +12,7 @@ afterEach(() => {
   window.localStorage.clear()
   document.documentElement.classList.remove('dark')
   document.documentElement.removeAttribute('data-palette')
+  document.documentElement.removeAttribute('data-style')
 })
 
 function renderPage() {
@@ -52,5 +53,17 @@ describe('SettingsAppearancePage severity colors', () => {
   it('no longer shows the old always-on meter help line', () => {
     renderPage()
     expect(screen.queryByText(/Severity chips also show a four-step meter/)).not.toBeInTheDocument()
+  })
+})
+
+describe('SettingsAppearancePage style', () => {
+  it('defaults to Lookout and switching to Classic sets data-style', () => {
+    renderPage()
+    const lookout = screen.getByRole('radio', { name: /Lookout/ }) as HTMLInputElement
+    const classic = screen.getByRole('radio', { name: /Classic/ }) as HTMLInputElement
+    expect(lookout.checked).toBe(true)
+    fireEvent.click(classic)
+    expect(classic.checked).toBe(true)
+    expect(document.documentElement.getAttribute('data-style')).toBe('classic')
   })
 })

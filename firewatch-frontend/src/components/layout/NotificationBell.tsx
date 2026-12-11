@@ -195,7 +195,7 @@ export default function NotificationBell() {
                       onClick={() => handleRowClick(n)}
                       className={cn(
                         'group relative w-full text-left px-4 py-3 hover:bg-accent/60 transition-colors',
-                        isUnread && 'bg-accent/40 border-l-2 border-blue-500',
+                        isUnread && 'bg-accent/40 border-l-2 border-primary',
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">

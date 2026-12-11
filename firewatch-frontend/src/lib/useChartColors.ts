@@ -2,7 +2,7 @@
  * useChartColors — Recharts (and html2canvas, for the PDF export) take literal
  * color strings, not CSS variables. This reads the current theme/palette's HSL
  * custom properties off <html> and converts them to hex, recomputing whenever
- * the resolved theme or severity palette changes.
+ * the resolved theme, severity palette or style changes.
  *
  * In jsdom (tests) the custom properties are empty, so each color falls back
  * to a sensible default rather than crashing on an unparsable HSL string.
@@ -84,12 +84,12 @@ function readColors(): ChartColors {
 }
 
 export function useChartColors(): ChartColors {
-  const { resolvedTheme, palette } = useTheme()
+  const { resolvedTheme, palette, style } = useTheme()
   const [colors, setColors] = useState<ChartColors>(() => readColors())
 
   useEffect(() => {
     setColors(readColors())
-  }, [resolvedTheme, palette])
+  }, [resolvedTheme, palette, style])
 
   return colors
 }

@@ -31,6 +31,10 @@ export default {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
         muted: {
           DEFAULT: "hsl(var(--muted))",
           foreground: "hsl(var(--muted-foreground))",
@@ -54,6 +58,8 @@ export default {
           border: "hsl(var(--sidebar-border))",
           accent: "hsl(var(--sidebar-accent))",
           "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
+          active: "hsl(var(--sidebar-active))",
+          "active-foreground": "hsl(var(--sidebar-active-foreground))",
         },
         sev: {
           low: {
@@ -82,16 +88,18 @@ export default {
       },
       borderRadius: {
         lg: "var(--radius)",
-        md: "var(--radius)",
-        sm: "1px",
+        md: "var(--radius-md)",
+        sm: "var(--radius-sm)",
       },
+      // Font stacks and the small shadow are CSS variables (index.css) so the
+      // Classic style can swap them back to the stock look.
       fontFamily: {
-        sans: ["Public Sans", ...defaultTheme.fontFamily.sans],
-        figure: ["Barlow Semi Condensed", "Arial Narrow", ...defaultTheme.fontFamily.sans],
+        sans: ["var(--font-sans)"],
+        figure: ["var(--font-figure)"],
         mono: [...defaultTheme.fontFamily.mono],
       },
       boxShadow: {
-        sm: "0 0 #0000",
+        sm: "var(--shadow-sm)",
       },
     },
   },

@@ -4,6 +4,7 @@
 (function () {
   var STORAGE_KEY = 'firewatch.theme'
   var PALETTE_STORAGE_KEY = 'firewatch.palette'
+  var STYLE_STORAGE_KEY = 'firewatch.style'
   try {
     var stored = window.localStorage.getItem(STORAGE_KEY)
     var dark
@@ -29,5 +30,12 @@
     }
   } catch {
     // Storage may be unavailable in private mode; standard palette is the default.
+  }
+  try {
+    if (window.localStorage.getItem(STYLE_STORAGE_KEY) === 'classic') {
+      document.documentElement.dataset.style = 'classic'
+    }
+  } catch (e) {
+    // Storage may be unavailable in private mode; Lookout is the default style.
   }
 })()

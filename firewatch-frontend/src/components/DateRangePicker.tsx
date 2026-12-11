@@ -29,8 +29,8 @@ const PRESET_ORDER: RangePreset[] = ['30d', '60d', '90d', '180d', '1y', 'custom'
 const CALENDAR_THEME = {
   '--rdp-accent-color': 'hsl(var(--primary))',
   '--rdp-today-color': 'hsl(var(--primary))',
-  '--rdp-range_middle-background-color': 'hsl(var(--primary))',
-  '--rdp-range_middle-color': 'hsl(var(--primary-foreground))',
+  '--rdp-range_middle-background-color': 'hsl(var(--primary) / 0.15)',
+  '--rdp-range_middle-color': 'hsl(var(--foreground))',
   '--rdp-range_start-color': 'hsl(var(--primary-foreground))',
   '--rdp-range_end-color': 'hsl(var(--primary-foreground))',
 } as CSSProperties

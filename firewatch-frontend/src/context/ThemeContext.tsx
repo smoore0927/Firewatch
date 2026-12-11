@@ -8,6 +8,9 @@
  *                    it tracks the OS preference live via matchMedia)
  *   setTheme(t)   -- updates the choice, persists to localStorage, and flips
  *                    the `dark` class on <html> immediately
+ *   palette       -- severity palette ('standard' | 'cvd'), as data-palette on <html>
+ *   style         -- overall look ('lookout' | 'classic'), as data-style on <html>;
+ *                    'classic' swaps the CSS tokens back to the pre-Lookout design
  *
  * The provider toggles the `dark` class on document.documentElement so
  * Tailwind's `darkMode: ["class"]` config picks it up.
@@ -26,9 +29,12 @@ import {
 
 const STORAGE_KEY = 'firewatch.theme'
 const PALETTE_STORAGE_KEY = 'firewatch.palette'
+const STYLE_STORAGE_KEY = 'firewatch.style'
 
 export type Theme = 'light' | 'dark' | 'system'
 export type SeverityPalette = 'standard' | 'cvd'
+/** Overall look: 'lookout' (default) or 'classic' (the original slate/blue shadcn look). */
+export type ThemeStyle = 'lookout' | 'classic'
 
 interface ThemeContextValue {
   theme: Theme
@@ -36,6 +42,8 @@ interface ThemeContextValue {
   setTheme: (t: Theme) => void
   palette: SeverityPalette
   setPalette: (p: SeverityPalette) => void
+  style: ThemeStyle
+  setStyle: (s: ThemeStyle) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
@@ -58,6 +66,16 @@ function readStoredPalette(): SeverityPalette {
   return 'standard'
 }
 
+function readStoredStyle(): ThemeStyle {
+  if (typeof window === 'undefined') return 'lookout'
+  try {
+    if (window.localStorage.getItem(STYLE_STORAGE_KEY) === 'classic') return 'classic'
+  } catch {
+    // Storage may be unavailable in private mode; ignore.
+  }
+  return 'lookout'
+}
+
 function systemPrefersDark(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false
   return window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -78,6 +96,15 @@ function applyPaletteAttribute(palette: SeverityPalette): void {
     root.dataset.palette = 'cvd'
   } else {
     delete root.dataset.palette
+  }
+}
+
+function applyStyleAttribute(style: ThemeStyle): void {
+  const root = document.documentElement
+  if (style === 'classic') {
+    root.dataset.style = 'classic'
+  } else {
+    delete root.dataset.style
   }
 }
 
@@ -131,9 +158,24 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
     }
   }, [])
 
+  const [style, setStyleState] = useState<ThemeStyle>(() => readStoredStyle())
+
+  useLayoutEffect(() => {
+    applyStyleAttribute(style)
+  }, [style])
+
+  const setStyle = useCallback((next: ThemeStyle) => {
+    setStyleState(next)
+    try {
+      window.localStorage.setItem(STYLE_STORAGE_KEY, next)
+    } catch {
+      // Storage may be unavailable in private mode; ignore.
+    }
+  }, [])
+
   const value = useMemo(
-    () => ({ theme, resolvedTheme, setTheme, palette, setPalette }),
-    [theme, resolvedTheme, setTheme, palette, setPalette],
+    () => ({ theme, resolvedTheme, setTheme, palette, setPalette, style, setStyle }),
+    [theme, resolvedTheme, setTheme, palette, setPalette, style, setStyle],
   )
 
   return (

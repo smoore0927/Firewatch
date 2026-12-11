@@ -18,6 +18,7 @@ afterEach(() => {
   window.localStorage.clear()
   document.documentElement.classList.remove('dark')
   document.documentElement.removeAttribute('data-palette')
+  document.documentElement.removeAttribute('data-style')
 })
 
 describe('ThemeProvider defaulting', () => {
@@ -95,5 +96,63 @@ describe('ThemeProvider severity palette', () => {
       expect(document.documentElement.getAttribute('data-palette')).toBe('cvd')
     })
     expect(screen.getByTestId('palette-value').textContent).toBe('cvd')
+  })
+})
+
+function StyleProbe() {
+  const { style, setStyle } = useTheme()
+  return (
+    <div>
+      <span data-testid="style-value">{style}</span>
+      <button onClick={() => setStyle('classic')}>go classic</button>
+      <button onClick={() => setStyle('lookout')}>go lookout</button>
+    </div>
+  )
+}
+
+describe('ThemeProvider style', () => {
+  it('defaults to lookout with no data-style attribute', async () => {
+    render(
+      <ThemeProvider>
+        <StyleProbe />
+      </ThemeProvider>,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('style-value').textContent).toBe('lookout')
+    })
+    expect(document.documentElement.hasAttribute('data-style')).toBe(false)
+  })
+
+  it('setStyle toggles the attribute and persists the choice', async () => {
+    render(
+      <ThemeProvider>
+        <StyleProbe />
+      </ThemeProvider>,
+    )
+    fireEvent.click(screen.getByText('go classic'))
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('data-style')).toBe('classic')
+    })
+    expect(window.localStorage.getItem('firewatch.style')).toBe('classic')
+
+    fireEvent.click(screen.getByText('go lookout'))
+    await waitFor(() => {
+      expect(document.documentElement.hasAttribute('data-style')).toBe(false)
+    })
+    expect(window.localStorage.getItem('firewatch.style')).toBe('lookout')
+  })
+
+  it('restores a stored classic style on mount, independent of light/dark', async () => {
+    window.localStorage.setItem('firewatch.style', 'classic')
+    window.localStorage.setItem('firewatch.theme', 'dark')
+    render(
+      <ThemeProvider>
+        <StyleProbe />
+      </ThemeProvider>,
+    )
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('data-style')).toBe('classic')
+    })
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 })

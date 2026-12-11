@@ -62,8 +62,8 @@ const LIKELIHOOD_LABELS: Record<number, string> = {
 
 function ScoreArrow({ score, prevScore }: Readonly<{ score: number; prevScore: number | null }>) {
   if (prevScore === null) return <Minus className="h-4 w-4 text-muted-foreground" />
-  if (score > prevScore)  return <ArrowUp className="h-4 w-4 text-destructive" />
-  if (score < prevScore)  return <ArrowDown className="h-4 w-4 text-green-600 dark:text-green-400" />
+  if (score > prevScore)  return <ArrowUp className="h-4 w-4 text-sev-critical" />
+  if (score < prevScore)  return <ArrowDown className="h-4 w-4 text-sev-low" />
   return <Minus className="h-4 w-4 text-muted-foreground" />
 }
 

@@ -61,7 +61,7 @@ export default function AppLayout() {
       'flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors',
       isNarrow ? 'justify-center' : 'gap-3',
       isActive
-        ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+        ? 'bg-sidebar-active text-sidebar-active-foreground'
         : 'text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground',
     )
 

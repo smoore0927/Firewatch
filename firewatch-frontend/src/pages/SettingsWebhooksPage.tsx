@@ -315,7 +315,7 @@ export default function SettingsWebhooksPage() {
                             </Button>
                             {showFlash && (
                               <Check
-                                className="h-4 w-4 text-green-600 dark:text-green-400 ml-1"
+                                className="h-4 w-4 text-success ml-1"
                                 aria-label="Webhook updated"
                               />
                             )}
