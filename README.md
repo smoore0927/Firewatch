@@ -8,13 +8,19 @@ A NIST 800-30 aligned cybersecurity risk register. Track risks, score them by li
 - **Scoring** — likelihood × impact matrix (1–5 scale) with score history tracking
 - **Remediation Plans** — attach mitigation plans with owners, deadlines, and status
 - **Audit trail** — field-level change history on every risk, plus a system-wide audit log of auth, SSO, and admin actions
-- **Settings page** — admin-only view of the full audit log with filters by action, user, resource type, and date range
+- **Audit log viewer** — admin-only view of the full audit log with filters by action, user, resource type, and date range
 - **Dashboard** — summary cards, 5×5 risk matrix heatmap, and average score trend chart with date range filter
+- **Analytics** — risk velocity metrics: mean time to mitigation, throughput, and residual risk reduction
+- **Action queue** — a personal work list of overdue reviews and response deadlines, most overdue first
+- **PDF reports** — export a consolidated risk summary report as a PDF
+- **In-app notifications** — bell-icon notifications for assignments and overdue items, alongside the outbound webhooks below
 - **Review cadence** — set a reassessment frequency on each risk; the dashboard surfaces risks past their next review date, and re-scoring auto-schedules the next review
 - **Compliance frameworks** — map risks to controls from NIST 800-53 Rev 5, NIST CSF 2.0, or any imported CSV/OSCAL catalog; built-in frameworks seed on startup, and admins import frameworks by file or URL and delete unused ones
 - **Bulk actions** — select multiple risks in the register and bulk reassign owner, bulk close, or bulk re-score in one operation; per-item error capture means a single failure doesn't abort the rest of the batch
 - **CSV import / export** — export the full risk register to CSV; download a pre-populated template and bulk-import risks from a spreadsheet
 - **Role-based access** — admin, security analyst, risk owner, and executive viewer roles
+- **API keys** — admins and security analysts can mint personal API keys for scripted access to the API
+- **Appearance settings** — Lookout (default) and Classic styles, light/dark, and a color-blind safe palette
 - **SSO / OIDC login** — optional single sign-on via any OIDC-compliant provider (Google, Microsoft Entra, Okta, Auth0, Keycloak); email/password login continues to work alongside it
 - **Session revocation** — logout immediately invalidates both the access token and refresh token server-side; tokens issued before the last logout are rejected on every subsequent request
 - **SCIM 2.0 provisioning** — optional IdP-driven user lifecycle management; Entra or Okta can automatically deactivate Firewatch accounts when users are offboarded, with immediate token invalidation
@@ -27,45 +33,50 @@ A NIST 800-30 aligned cybersecurity risk register. Track risks, score them by li
 
 ```mermaid
 graph TD
-    Browser([🌐 Browser])
+    Browser([Browser])
+    IdP([Identity Provider<br/>OIDC · SCIM · CAEP])
+    Hooks([Webhook subscribers])
+    Secrets([Secrets provider<br/>env · file · Vault · Azure · AWS])
 
-    subgraph Docker Compose
-        subgraph fe[" Frontend Container  :3000 "]
-            Vite["Vite Dev Server"]
-            React["React + TypeScript"]
+    subgraph compose[Docker Compose]
+        subgraph fe["Frontend container :3000"]
+            Vite["Vite dev server<br/>+ /api proxy"]
+            React["React 19 + TypeScript"]
         end
 
-        subgraph be[" Backend Container  :8000 "]
-            FastAPI["FastAPI"]
-            Auth["JWT Auth\n─────────\nbcrypt · PyJWT"]
-            Logic["Risk Service\n─────────\nBusiness Logic"]
-            ORM["SQLAlchemy ORM"]
-        end
-
-        subgraph db[" Database "]
-            SQLite[("SQLite\ndefault")]
-            PG[("PostgreSQL\nproduction")]
+        subgraph be["Backend container :8000"]
+            FastAPI["FastAPI routers<br/>/api/*"]
+            Auth["Auth<br/>JWT cookies · API keys"]
+            Services["Service layer<br/>risks · frameworks · analytics · reports"]
+            Scheduler["Daily scheduler<br/>review digest · overdue checks"]
+            ORM["SQLAlchemy + Alembic"]
         end
     end
 
-    Browser -->|"loads app"| Vite
-    Vite -->|"serves React app"| React
-    React -->|"API calls /api/*"| Vite
-    Vite -->|"proxies to :8000"| FastAPI
-    FastAPI -->|"validates JWT cookie"| Auth
-    Auth -->|"user identity"| FastAPI
-    FastAPI -->|"delegates"| Logic
-    Logic -->|"queries"| ORM
-    ORM -->|"reads / writes"| SQLite
-    ORM -.->|"swap via DATABASE_URL"| PG
+    DB[("SQLite (default)<br/>or PostgreSQL")]
+
+    Browser -->|loads app| Vite
+    Vite --> React
+    React -->|"/api/* calls"| Vite
+    Vite -->|proxies| FastAPI
+    FastAPI --> Auth
+    FastAPI --> Services
+    Scheduler --> Services
+    Services --> ORM
+    ORM --> DB
+    IdP <-->|"SSO login · user provisioning · revocation events"| FastAPI
+    Services -->|signed events| Hooks
+    Secrets -.->|startup config| FastAPI
 ```
 
 **Request flow in plain English:**
 1. You open the app — Vite serves the React frontend to your browser
 2. React makes API calls to `/api/...` — Vite proxies those to the FastAPI backend
-3. FastAPI checks your JWT cookie to verify who you are
-4. The Risk Service applies business rules, SQLAlchemy talks to the database
+3. FastAPI authenticates the request from your JWT cookie (or an API key for scripts)
+4. The service layer applies business rules, and SQLAlchemy talks to the database
 5. Data flows back up the chain and renders in the browser
+
+In the background, a daily scheduler inside the backend checks for overdue reviews and response deadlines, then raises in-app notifications and webhook events. Optional IdP integrations handle SSO, provisioning, and session revocation.
 
 ## Quick Start (Docker)
 
@@ -79,11 +90,8 @@ cd Firewatch
 Copy the example config file:
 
 ```bash
-# Mac / Linux / Windows (with make)
-make setup
-
-# Windows (without make)
-copy firewatch-backend\.env.example firewatch-backend\.env
+cp firewatch-backend/.env.example firewatch-backend/.env      # Mac / Linux / Git Bash
+copy firewatch-backend\.env.example firewatch-backend\.env    # Windows cmd / PowerShell
 ```
 
 Open `firewatch-backend/.env` and set `SECRET_KEY` to a random value:
@@ -95,23 +103,13 @@ openssl rand -hex 32
 Then start everything:
 
 ```bash
-# Mac / Linux / Windows (with make)
-make up
-
-# Windows (without make)
 docker compose up
 ```
 
-Create the first admin account:
+In a second terminal, create the first admin account (prompts for email and password):
 
 ```bash
-# Mac / Linux / Windows (with make)
-make backend
-python seed_admin.py
-
-# Windows (without make)
-docker compose exec backend bash
-python seed_admin.py
+docker compose exec backend python seed_admin.py
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
@@ -124,9 +122,11 @@ All configuration lives in `firewatch-backend/.env`. The only required value is 
 |---|---|---|
 | `SECRET_KEY` | *(required)* | Signs JWT tokens — generate with `openssl rand -hex 32` |
 | `DATABASE_URL` | `sqlite:///./firewatch.db` | Use `postgresql://user:pass@host/db` for Postgres |
-| `DEBUG` | `False` | Set `True` to enable `/docs` and `/redoc` |
+| `DEBUG` | `False` | Local dev only — enables `/docs` and `/redoc` and drops the Secure cookie flag. Refuses to start against a non-SQLite database. |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated list of allowed frontend origins |
 | `FRONTEND_URL` | `http://localhost:3000` | Base URL of the frontend — used for SSO post-login redirects |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Access token lifetime |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Refresh token lifetime |
 
 **SSO / OIDC (optional)** — leave `OIDC_ENABLED` unset or `False` to keep email/password-only login.
 
@@ -188,12 +188,12 @@ pip install boto3                                   # aws
 
 ## Running Tests
 
-**Backend** — pytest suite covering risks, auth, users, dashboard, SSO/OIDC, and audit logging:
+**Backend** — pytest suite:
 
 ```bash
 cd firewatch-backend
-pip install -r requirements-dev.txt
-pytest tests/ -v
+pip install -r requirements-dev.txt   # includes requirements.txt
+pytest
 ```
 
 **Frontend** — Vitest + React Testing Library:
@@ -211,12 +211,13 @@ npm run test:watch   # watch mode
 
 ```bash
 cd firewatch-backend
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate       # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 cp .env.example .env            # then edit .env
 alembic upgrade head            # required for PostgreSQL; SQLite migrates automatically on startup
 uvicorn main:app --reload
+python seed_admin.py            # first run only — creates the admin account
 ```
 
 **Frontend**
@@ -227,38 +228,28 @@ npm install
 npm run dev
 ```
 
-## Commands
-
-If you have `make` installed:
+## Common Docker Commands
 
 | Command | Description |
 |---|---|
-| `make up` | Start all services |
-| `make down` | Stop all services |
-| `make build` | Rebuild Docker images |
-| `make logs` | Follow logs from all services |
-| `make backend` | Open a shell in the backend container |
-| `make frontend` | Open a shell in the frontend container |
+| `docker compose up` | Start all services (add `-d` to run in the background) |
+| `docker compose down` | Stop all services |
+| `docker compose build` | Rebuild images (after dependency changes) |
+| `docker compose logs -f` | Follow logs from all services |
+| `docker compose exec backend bash` | Open a shell in the backend container |
+| `docker compose exec frontend sh` | Open a shell in the frontend container |
 
-`make` is pre-installed on Mac and Linux. On Windows, install it with `winget install GnuWin32.Make` or use the Docker Compose commands directly:
-
-| Equivalent | Docker Compose command |
-|---|---|
-| `make up` | `docker compose up` |
-| `make down` | `docker compose down` |
-| `make build` | `docker compose build` |
-| `make logs` | `docker compose logs -f` |
-| `make backend` | `docker compose exec backend bash` |
-| `make frontend` | `docker compose exec frontend sh` |
+Both containers mount your source directories, so code changes hot-reload without a rebuild.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Recharts |
-| Backend | FastAPI, SQLAlchemy 2, Alembic, slowapi |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Radix UI (shadcn), React Router, Recharts, jsPDF |
+| Backend | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, slowapi |
 | Database | SQLite (default) / PostgreSQL |
-| Auth | JWT via HTTP-only cookies |
+| Auth | JWT via HTTP-only cookies, API keys, optional OIDC SSO |
+| Testing | pytest, Vitest + React Testing Library |
 | Container | Docker Compose |
 
 ## License
